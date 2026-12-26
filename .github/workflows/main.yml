@@ -1,0 +1,37 @@
+name: update-ip
+
+on:
+  schedule:
+    - cron: "0 0 * * *"     # 每天 UTC 00:00（北京时间 08:00）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch & verify APNIC delegated
+        run: |
+          set -e
+          base=https://ftp.apnic.net/apnic/stats/apnic/delegated-apnic-latest
+          curl -fsSL --retry 3 -o apnic.md5 "$base.md5"
+          want=$(grep -oE '[0-9a-f]{32}' apnic.md5 | head -1)
+          test -n "$want"
+          curl -fsSL --retry 3 --retry-delay 5 -o apnic.txt "$base"
+          got=$(md5sum apnic.txt | awk '{print $1}')
+          echo "got=$got want=$want"
+          [ "$got" = "$want" ]
+
+      - name: Parse CN IPv4
+        run: python3 apnic2ip.py apnic.txt ip.txt
+
+      - name: Publish rolling release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release upload ip ip.txt --clobber
