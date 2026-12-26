@@ -29,9 +29,11 @@ jobs:
       - name: Parse CN IPv4
         run: python3 apnic2ip.py apnic.txt ip.txt
 
-      - name: Publish rolling release asset
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Commit and push ip.txt
         run: |
           set -e
-          gh release upload ip ip.txt --clobber
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add ip.txt
+          git commit -m "Update ip.txt $(date -u +'%Y-%m-%d')"
+          git push
